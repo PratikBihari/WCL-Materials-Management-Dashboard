@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WCL Materials Management Dashboard</title>
+    
+    <!-- Favicon (Base64 encoded SVG matching the app's Box icon theme) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjU2M2ViIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIxIDE2VjhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43M2w3IDRhMiAyIDAgMCAwIDIgMGw3LTRBMiAyIDAgMCAwIDIxIDE2eiI+PC9wYXRoPjxwb2x5bGluZSBwb2ludHM9IjMuMjcgNi45NiAxMiAxMi4wMSAyMC43MyA2Ljk2Ij48L3BvbHlsaW5lPjxsaW5lIHgxPSIxMiIgeTE9IjIyLjA4IiB4Mj0iMTIiIHkyPSIxMiI+PC9saW5lPjwvc3ZnPg==">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Hide scrollbar for clean UI but allow scrolling */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        #loading-screen {
+            position: fixed; inset: 0; background: #f8fafc; z-index: 50;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #dashboard-content { display: none; }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 pb-10">
+
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <i data-lucide="refresh-ccw" class="animate-spin mb-4 text-blue-600 w-8 h-8"></i>
+        <div class="text-slate-500 font-medium">Connecting to Backend API...</div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard-content" class="min-h-screen">
+        <!-- HEADER -->
+        <header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center border-b border-slate-200">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg text-white">
+                    <i data-lucide="box" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-800 leading-tight">WCL Materials Management</h1>
+                    <p class="text-xs text-slate-500 flex items-center gap-1">
+                        Live Dashboard <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- VIEW METRIC TOGGLE -->
+                <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200 mr-2">
+                    <button id="btn-toggle-value" class="px-4 py-1.5 text-xs font-bold rounded-md transition-colors bg-white text-blue-700 shadow-sm">
+                        Value (Crs)
+                    </button>
+                    <button id="btn-toggle-qty" class="px-4 py-1.5 text-xs font-bold rounded-md transition-colors text-slate-500 hover:text-slate-700">
+                        Quantity (Units)
+                    </button>
+                </div>
+                
+                <div class="text-right mr-2 hidden md:block">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Last Synced</div>
+                    <div id="last-synced-time" class="text-xs font-medium text-slate-600">--:--:--</div>
+                </div>
+
+                <button id="btn-sync" class="flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-md transition-colors text-blue-600 bg-blue-50 hover:bg-blue-100">
+                    <i data-lucide="refresh-ccw" id="sync-icon" class="w-4 h-4"></i> 
+                    <span id="sync-text">Sync SAP</span>
+                </button>
+                <button class="flex items-center gap-2 bg-slate-800 text-white text-sm px-4 py-2 rounded-md hover:bg-slate-700 transition-colors">
+                    <i data-lucide="download" class="w-4 h-4"></i> Export
+                </button>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-6 mt-6">
+            <!-- FILTERS BAR -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex flex-wrap gap-4 items-center" id="filters-container">
+                <div class="flex items-center gap-2 text-slate-500 mr-2">
+                    <i data-lucide="filter" class="w-4 h-4"></i> <span class="text-sm font-semibold">Filters:</span>
+                </div>
+                <!-- Dropdowns will be injected here by JS -->
+            </div>
+
+            <!-- KPIs ROW -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <!-- KPI 1 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p id="kpi-title-cons" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Consumption (Crs)</p>
+                            <h2 id="kpi-val-cons" class="text-3xl font-extrabold text-slate-800">0.000</h2>
+                        </div>
+                        <div class="p-3 rounded-lg bg-blue-100 text-blue-600"><i data-lucide="activity" class="w-6 h-6"></i></div>
+                    </div>
+                    <p id="kpi-sub-cons" class="text-xs text-slate-500 mt-4 border-t border-slate-100 pt-3">0 Units</p>
+                </div>
+                <!-- KPI 2 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p id="kpi-title-stock" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Stock (Crs)</p>
+                            <h2 id="kpi-val-stock" class="text-3xl font-extrabold text-slate-800">0.000</h2>
+                        </div>
+                        <div class="p-3 rounded-lg bg-emerald-100 text-emerald-600"><i data-lucide="package" class="w-6 h-6"></i></div>
+                    </div>
+                    <p id="kpi-sub-stock" class="text-xs text-slate-500 mt-4 border-t border-slate-100 pt-3">0 Units</p>
+                </div>
+                <!-- KPI 3 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p id="kpi-title-pend" class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Pending Orders (Crs)</p>
+                            <h2 id="kpi-val-pend" class="text-3xl font-extrabold text-slate-800">0.000</h2>
+                        </div>
+                        <div class="p-3 rounded-lg bg-amber-100 text-amber-600"><i data-lucide="shopping-cart" class="w-6 h-6"></i></div>
+                    </div>
+                    <p id="kpi-sub-pend" class="text-xs text-slate-500 mt-4 border-t border-slate-100 pt-3">0 Units</p>
+                </div>
+                <!-- KPI 4 -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Critical Items Alert</p>
+                            <h2 id="kpi-val-crit" class="text-3xl font-extrabold text-slate-800">0</h2>
+                        </div>
+                        <div class="p-3 rounded-lg bg-rose-100 text-rose-600"><i data-lucide="alert-triangle" class="w-6 h-6"></i></div>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-4 border-t border-slate-100 pt-3">Stock Qty below 1.5x monthly avg</p>
+                </div>
+            </div>
+
+            <!-- CHARTS ROW -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <!-- Line Chart -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 lg:col-span-2">
+                    <h3 class="text-sm font-bold text-slate-700 mb-4">Consumption vs Stock Trend</h3>
+                    <div class="h-[300px] w-full relative">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+                <!-- Bar Chart -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                    <h3 class="text-sm font-bold text-slate-700 mb-4">Consumption by Area</h3>
+                    <div class="h-[300px] w-full relative">
+                        <canvas id="areaChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ALERTS & TABLES ROW -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Critical Items Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-rose-200 overflow-hidden">
+                    <div class="bg-rose-50 px-5 py-4 border-b border-rose-100 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-rose-800 flex items-center gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4"></i> Critical Inventory Alerts
+                        </h3>
+                    </div>
+                    <div class="p-0 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+                                <tr>
+                                    <th class="px-5 py-3">Plant</th>
+                                    <th class="px-5 py-3">Material</th>
+                                    <th class="px-5 py-3">Stock (Qty & Val)</th>
+                                    <th class="px-5 py-3">AMC Threshold</th>
+                                </tr>
+                            </thead>
+                            <tbody id="critical-items-tbody">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Pending Orders Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
+                    <div class="bg-amber-50 px-5 py-4 border-b border-amber-100 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-amber-800 flex items-center gap-2">
+                            <i data-lucide="truck" class="w-4 h-4"></i> Delayed Pending Orders
+                        </h3>
+                    </div>
+                    <div class="p-0 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+                                <tr>
+                                    <th class="px-5 py-3">Plant</th>
+                                    <th class="px-5 py-3">Material</th>
+                                    <th class="px-5 py-3">Pending (Qty & Val)</th>
+                                    <th class="px-5 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="delayed-orders-tbody">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- GLOBAL STATE ---
+        let rawData = [];
+        let filteredData = [];
+        let viewMetric = 'Value'; // 'Value' or 'Quantity'
+        let isSyncing = false;
+        let chartInstances = { trend: null, area: null };
+        
+        let filters = {
+            fy: '2026-27',
+            quarter: 'All',
+            month: 'All',
+            area: 'All',
+            plant: 'All',
+            group: 'All',
+            material: 'All'
+        };
+
+        const filterConfigs = [
+            { label: 'Financial Year', key: 'fy' },
+            { label: 'Quarter', key: 'quarter', staticOptions: ['All', 'Q1', 'Q2', 'Q3', 'Q4'] },
+            { label: 'Month', key: 'month', staticOptions: ['All', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] },
+            { label: 'Area', key: 'area' },
+            { label: 'Plant', key: 'plant' },
+            { label: 'Material Group', key: 'group' },
+            { label: 'Material', key: 'material' }
+        ];
+
+        // --- MOCK DATA GENERATOR (Fallback) ---
+        const generateMockData = () => {
+            const areas = ['Ballarpur', 'Chandrapur', 'HQ', 'Kanhan', 'Majri', 'Nagpur', 'Pathakhera', 'Pench', 'Umrer', 'Wani', 'Wani North'];
+            const plants = [
+                '9001  Western Coalfields Limited', '9004  Central Workshop (Tadali)', '9011  Wani Area', '9041  Mungoli Sub-Area', 
+                '9111  Wani North Area', '9211  Ballarpur Area', '9311  Chandrapur Area', '9411  Kanhan Area', 
+                '9511  Majri Area', '9611  Nagpur Area', '9711  Patherkheda Area', '9811  Pench Area', '9911  Umrer Area'
+            ]; // Truncated for performance in fallback
+            const groups = ['CASH PURCHASE', 'Civil Stores', 'DRESS MATERIALS', 'DRUGS & MEDICINES', 'ELECTRICAL', 'EXPLOSIVE', 'HEMM Spares', 'IRON AND STEEL', 'P.O.L', 'SPARES', 'TIMBER'];
+            const materialsByGroup = {
+                'CASH PURCHASE': ['General Cash Items'], 'Civil Stores': ['Cement', 'Bricks'], 'DRESS MATERIALS': ['Uniforms'],
+                'DRUGS & MEDICINES': ['Medicines'], 'ELECTRICAL': ['Cables', 'Switches'], 'EXPLOSIVE': ['Explosives & Detonators'],
+                'HEMM Spares': ['Dumpers Spares'], 'IRON AND STEEL': ['Steel Plates'], 'P.O.L': ['Diesel', 'Petrol'],
+                'SPARES': ['General Spares'], 'TIMBER': ['Hardwood Timber']
+            };
+            const years = [2024, 2025, 2026];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const data = [];
+            
+            years.forEach(year => {
+                months.forEach((month, index) => {
+                    const monthNum = index + 1;
+                    let fy = monthNum >= 4 ? `${year}-${(year + 1).toString().slice(-2)}` : `${year - 1}-${year.toString().slice(-2)}`;
+                    let qtr = monthNum >= 4 && monthNum <= 6 ? 'Q1' : monthNum >= 7 && monthNum <= 9 ? 'Q2' : monthNum >= 10 && monthNum <= 12 ? 'Q3' : 'Q4';
+
+                    plants.forEach((plant, pIdx) => {
+                        let area = 'HQ';
+                        if (plant.startsWith('900')) area = 'HQ';
+                        else if (plant.startsWith('90')) area = 'Wani';
+                        else if (plant.startsWith('91')) area = 'Wani North';
+                        else if (plant.startsWith('92')) area = 'Ballarpur';
+                        else if (plant.startsWith('93')) area = 'Chandrapur';
+                        else if (plant.startsWith('94')) area = 'Kanhan';
+                        else if (plant.startsWith('95')) area = 'Majri';
+                        else if (plant.startsWith('96')) area = 'Nagpur';
+                        else if (plant.startsWith('97')) area = 'Pathakhera';
+                        else if (plant.startsWith('98')) area = 'Pench';
+                        else if (plant.startsWith('99')) area = 'Umrer';
+
+                        const group = groups[(pIdx + index) % groups.length];
+                        const material = materialsByGroup[group][0];
+                        
+                        const stockVal = Number((Math.random() * 0.05).toFixed(6));
+                        const stockQty = Math.floor(Math.random() * 5000) + 100;
+                        const consumptionVal = Number((stockVal * (Math.random() * 0.8 + 0.2)).toFixed(6));
+                        const consumptionQty = Math.floor(stockQty * (Math.random() * 0.8 + 0.2));
+                        const orderedVal = Number((consumptionVal * 1.5).toFixed(6));
+                        const orderedQty = Math.floor(consumptionQty * 1.5);
+                        const receivedVal = Number((orderedVal * (Math.random() * 0.8 + 0.2)).toFixed(6));
+                        const receivedQty = Math.floor(orderedQty * (Math.random() * 0.8 + 0.2));
+                        
+                        data.push({
+                            id: `${year}-${monthNum}-${plant}-${material}`,
+                            Date: `01-${month}-${year}`, Month: month, Month_Number: monthNum, Quarter: qtr,
+                            Financial_Year: fy, Subsidiary: 'WCL', Area: area, Plant: plant, Group: group, Material: material,
+                            Consumption_Value: consumptionVal, Consumption_Qty: consumptionQty,
+                            Stock_Value: stockVal, Stock_Qty: stockQty, Ordered_Qty: orderedQty, Received_Qty: receivedQty,
+                            Pending_Value: Number((orderedVal - receivedVal).toFixed(6)), Pending_Qty: orderedQty - receivedQty,
+                            Delivery_Delayed: Math.random() > 0.85 
+                        });
+                    });
+                });
+            });
+            return data;
+        };
+
+        // --- INIT & FETCH LOGIC ---
+        const fetchRealTimeData = async () => {
+            if(isSyncing) return;
+            isSyncing = true;
+            updateSyncUI();
+            
+            try {
+                // Try backend
+                const response = await fetch('http://localhost:8000/data');
+                if (!response.ok) throw new Error('API Response was not ok');
+                const realData = await response.json();
+                
+                if (realData && realData.length > 0) {
+                    rawData = realData;
+                    document.getElementById('last-synced-time').innerText = new Date().toLocaleTimeString();
+                } else {
+                    throw new Error('API returned empty data');
+                }
+            } catch (error) {
+                console.warn("Real-time API not reachable. Falling back to local mock data.", error);
+                if (rawData.length === 0) {
+                    rawData = generateMockData();
+                }
+                document.getElementById('last-synced-time').innerText = new Date().toLocaleTimeString() + " (Offline)";
+            } finally {
+                isSyncing = false;
+                document.getElementById('loading-screen').style.display = 'none';
+                document.getElementById('dashboard-content').style.display = 'block';
+                updateSyncUI();
+                renderAll();
+                lucide.createIcons();
+            }
+        };
+
+        const updateSyncUI = () => {
+            const btn = document.getElementById('btn-sync');
+            const icon = document.getElementById('sync-icon');
+            const text = document.getElementById('sync-text');
+            
+            if (isSyncing) {
+                btn.classList.replace('text-blue-600', 'text-blue-400');
+                icon.classList.add('animate-spin');
+                text.innerText = 'Syncing...';
+            } else {
+                btn.classList.replace('text-blue-400', 'text-blue-600');
+                icon.classList.remove('animate-spin');
+                text.innerText = 'Sync SAP';
+            }
+        };
+
+        // --- CORE LOGIC ---
+        const applyFilters = () => {
+            filteredData = rawData.filter(row => {
+                let timeMatch = true;
+                if (filters.month !== 'All') { timeMatch = row.Month === filters.month; } 
+                else if (filters.quarter !== 'All') { timeMatch = row.Quarter === filters.quarter && row.Financial_Year === filters.fy; } 
+                else if (filters.fy !== 'All') { timeMatch = row.Financial_Year === filters.fy; }
+
+                const areaMatch = filters.area === 'All' || row.Area === filters.area;
+                const plantMatch = filters.plant === 'All' || row.Plant === filters.plant;
+                const groupMatch = filters.group === 'All' || row.Group === filters.group;
+                const materialMatch = filters.material === 'All' || row.Material === filters.material;
+
+                return timeMatch && areaMatch && plantMatch && groupMatch && materialMatch;
+            });
+        };
+
+        const getDropdownOptions = (key) => {
+            let sourceData = rawData;
+            if (key === 'Plant' && filters.area !== 'All') sourceData = rawData.filter(r => r.Area === filters.area);
+            if (key === 'Material' && filters.group !== 'All') sourceData = rawData.filter(r => r.Group === filters.group);
+            const vals = sourceData.map(item => item[key]).filter(Boolean);
+            return ['All', ...new Set(vals)].sort();
+        };
+
+        const renderDropdowns = () => {
+            const container = document.getElementById('filters-container');
+            // Keep the filter icon text
+            const iconHTML = container.firstElementChild.outerHTML;
+            
+            let selectsHTML = '';
+            filterConfigs.forEach(config => {
+                const options = config.staticOptions || getDropdownOptions(config.key === 'fy' ? 'Financial_Year' : config.key === 'group' ? 'Group' : config.key.charAt(0).toUpperCase() + config.key.slice(1));
+                
+                let optionsHTML = options.map(opt => `<option value="${opt}" ${filters[config.key] === opt ? 'selected' : ''}>${opt}</option>`).join('');
+                
+                selectsHTML += `
+                    <div class="flex flex-col">
+                        <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">${config.label}</label>
+                        <select data-key="${config.key}" class="filter-select bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-md focus:ring-blue-500 focus:border-blue-500 block w-full p-2 min-w-[120px]">
+                            ${optionsHTML}
+                        </select>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = iconHTML + selectsHTML;
+
+            // Re-attach listeners
+            document.querySelectorAll('.filter-select').forEach(select => {
+                select.addEventListener('change', (e) => {
+                    filters[e.target.dataset.key] = e.target.value;
+                    renderAll();
+                });
+            });
+            lucide.createIcons();
+        };
+
+        const renderKPIs = () => {
+            const kpis = filteredData.reduce((acc, row) => {
+                acc.consVal += (row.Consumption_Value || 0); acc.consQty += (row.Consumption_Qty || 0);
+                acc.stockVal += (row.Stock_Value || 0); acc.stockQty += (row.Stock_Qty || 0);
+                acc.pendVal += (row.Pending_Value || 0); acc.pendQty += (row.Pending_Qty || 0);
+                return acc;
+            }, { consVal: 0, consQty: 0, stockVal: 0, stockQty: 0, pendVal: 0, pendQty: 0 });
+
+            const isVal = viewMetric === 'Value';
+
+            // Update Titles
+            document.getElementById('kpi-title-cons').innerText = `Total Consumption (${isVal ? 'Crs' : 'Units'})`;
+            document.getElementById('kpi-title-stock').innerText = `Total Stock (${isVal ? 'Crs' : 'Units'})`;
+            document.getElementById('kpi-title-pend').innerText = `Pending Orders (${isVal ? 'Crs' : 'Units'})`;
+
+            // Update Primary Values
+            document.getElementById('kpi-val-cons').innerText = isVal ? kpis.consVal.toFixed(3) : kpis.consQty.toLocaleString();
+            document.getElementById('kpi-val-stock').innerText = isVal ? kpis.stockVal.toFixed(3) : kpis.stockQty.toLocaleString();
+            document.getElementById('kpi-val-pend').innerText = isVal ? kpis.pendVal.toFixed(3) : kpis.pendQty.toLocaleString();
+
+            // Update Subtexts
+            document.getElementById('kpi-sub-cons').innerText = isVal ? `${kpis.consQty.toLocaleString()} Units` : `${kpis.consVal.toFixed(3)} Crs`;
+            document.getElementById('kpi-sub-stock').innerText = isVal ? `${kpis.stockQty.toLocaleString()} Units` : `${kpis.stockVal.toFixed(3)} Crs`;
+            document.getElementById('kpi-sub-pend').innerText = isVal ? `${kpis.pendQty.toLocaleString()} Units` : `${kpis.pendVal.toFixed(3)} Crs`;
+        };
+
+        const renderCharts = () => {
+            const isVal = viewMetric === 'Value';
+            const numFormatter = (val) => isVal ? Number(val).toFixed(2) : val.toLocaleString();
+
+            // --- TREND CHART LOGIC ---
+            const fyMonthOrder = { 'Apr': 1, 'May': 2, 'Jun': 3, 'Jul': 4, 'Aug': 5, 'Sep': 6, 'Oct': 7, 'Nov': 8, 'Dec': 9, 'Jan': 10, 'Feb': 11, 'Mar': 12 };
+            const trendAgg = {};
+            filteredData.forEach(row => {
+                const key = `${row.Financial_Year}-${row.Month}`;
+                if (!trendAgg[key]) trendAgg[key] = { name: row.Month, fy: row.Financial_Year, valCons: 0, valStock: 0, qtyCons: 0, qtyStock: 0, sort: fyMonthOrder[row.Month] };
+                trendAgg[key].valCons += (row.Consumption_Value || 0); trendAgg[key].valStock += (row.Stock_Value || 0);
+                trendAgg[key].qtyCons += (row.Consumption_Qty || 0); trendAgg[key].qtyStock += (row.Stock_Qty || 0);
+            });
+            const trendData = Object.values(trendAgg).sort((a, b) => {
+                if (a.fy !== b.fy) return a.fy.localeCompare(b.fy); return a.sort - b.sort;
+            });
+
+            const tLabels = trendData.map(d => d.name);
+            const tCons = trendData.map(d => isVal ? d.valCons : d.qtyCons);
+            const tStock = trendData.map(d => isVal ? d.valStock : d.qtyStock);
+
+            if (chartInstances.trend) chartInstances.trend.destroy();
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            chartInstances.trend = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: tLabels,
+                    datasets: [
+                        { label: `Consumption (${isVal ? 'Crs' : 'Units'})`, data: tCons, borderColor: '#3b82f6', backgroundColor: '#3b82f6', borderWidth: 3, tension: 0.3, pointRadius: 4 },
+                        { label: `Stock (${isVal ? 'Crs' : 'Units'})`, data: tStock, borderColor: '#10b981', backgroundColor: '#10b981', borderWidth: 3, tension: 0.3, pointRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 6 } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${numFormatter(ctx.raw)}` } } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { borderDash: [3, 3] }, ticks: { callback: function(val) { return numFormatter(val); } } }
+                    }
+                }
+            });
+
+            // --- AREA CHART LOGIC ---
+            const areaAgg = {};
+            filteredData.forEach(row => {
+                if (!areaAgg[row.Area]) areaAgg[row.Area] = { name: row.Area, valCons: 0, qtyCons: 0 };
+                areaAgg[row.Area].valCons += (row.Consumption_Value || 0); areaAgg[row.Area].qtyCons += (row.Consumption_Qty || 0);
+            });
+            const areaData = Object.values(areaAgg).sort((a, b) => isVal ? (b.valCons - a.valCons) : (b.qtyCons - a.qtyCons));
+
+            const aLabels = areaData.map(d => d.name);
+            const aCons = areaData.map(d => isVal ? d.valCons : d.qtyCons);
+
+            if (chartInstances.area) chartInstances.area.destroy();
+            const ctxArea = document.getElementById('areaChart').getContext('2d');
+            chartInstances.area = new Chart(ctxArea, {
+                type: 'bar',
+                data: {
+                    labels: aLabels,
+                    datasets: [{ label: `Consumption (${isVal ? 'Crs' : 'Units'})`, data: aCons, backgroundColor: '#6366f1', borderRadius: 4 }]
+                },
+                options: {
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${numFormatter(ctx.raw)}` } } },
+                    scales: {
+                        x: { grid: { borderDash: [3, 3] }, ticks: { callback: function(val) { return numFormatter(val); } } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+        };
+
+        const renderTables = () => {
+            // Critical Items
+            const matStats = {};
+            filteredData.forEach(row => {
+                const key = `${row.Plant}-${row.Material}`;
+                if (!matStats[key]) matStats[key] = { Plant: row.Plant, Group: row.Group, Material: row.Material, TotalConsQty: 0, MonthsCount: new Set(), LatestStockQty: row.Stock_Qty, LatestStockVal: row.Stock_Value };
+                matStats[key].TotalConsQty += (row.Consumption_Qty || 0);
+                matStats[key].MonthsCount.add(row.Month);
+                matStats[key].LatestStockQty = (row.Stock_Qty || 0); 
+                matStats[key].LatestStockVal = (row.Stock_Value || 0); 
+            });
+
+            const critical = [];
+            Object.values(matStats).forEach(stat => {
+                const months = stat.MonthsCount.size || 1;
+                const amcQty = stat.TotalConsQty / months;
+                if (stat.LatestStockQty < (amcQty * 1.5)) {
+                    critical.push({ ...stat, amcQty: amcQty.toFixed(0), thresholdQty: (amcQty * 1.5).toFixed(0) });
+                }
+            });
+            const topCritical = critical.sort((a, b) => a.LatestStockQty - b.LatestStockQty).slice(0, 5);
+            
+            document.getElementById('kpi-val-crit').innerText = critical.length;
+
+            let critHTML = topCritical.length > 0 ? topCritical.map(item => `
+                <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td class="px-5 py-3 font-medium text-slate-700 truncate max-w-[150px]" title="${item.Plant}">${item.Plant.split(' ').slice(0, 2).join(' ')}</td>
+                    <td class="px-5 py-3 text-slate-600"><div class="text-[10px] text-slate-400 font-semibold">${item.Group}</div><div class="truncate max-w-[150px]" title="${item.Material}">${item.Material}</div></td>
+                    <td class="px-5 py-3"><div class="font-bold text-rose-600">${item.LatestStockQty.toLocaleString()} Units</div><div class="text-[10px] text-slate-500">${item.LatestStockVal.toFixed(4)} Crs</div></td>
+                    <td class="px-5 py-3 text-slate-500 text-xs">< ${item.thresholdQty} Units</td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No critical items found for current filters.</td></tr>`;
+            document.getElementById('critical-items-tbody').innerHTML = critHTML;
+
+            // Delayed Orders
+            const delayed = filteredData.filter(row => row.Pending_Qty > 0 && row.Delivery_Delayed).slice(0, 5);
+            let delHTML = delayed.length > 0 ? delayed.map(item => `
+                <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td class="px-5 py-3 font-medium text-slate-700 truncate max-w-[150px]" title="${item.Plant}">${item.Plant.split(' ').slice(0, 2).join(' ')}</td>
+                    <td class="px-5 py-3 text-slate-600"><div class="text-[10px] text-slate-400 font-semibold">${item.Group}</div><div class="truncate max-w-[150px]" title="${item.Material}">${item.Material}</div></td>
+                    <td class="px-5 py-3"><div class="font-bold text-amber-600">${item.Pending_Qty.toLocaleString()} Units</div><div class="text-[10px] text-slate-500">${item.Pending_Value.toFixed(4)} Crs</div></td>
+                    <td class="px-5 py-3"><span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-1 rounded-full uppercase">Delayed</span></td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No delayed orders found.</td></tr>`;
+            document.getElementById('delayed-orders-tbody').innerHTML = delHTML;
+        };
+
+        const renderAll = () => {
+            applyFilters();
+            renderDropdowns();
+            renderKPIs();
+            renderCharts();
+            renderTables();
+        };
+
+        // --- EVENT LISTENERS ---
+        document.getElementById('btn-toggle-value').addEventListener('click', (e) => {
+            viewMetric = 'Value';
+            e.target.classList.replace('text-slate-500', 'text-blue-700');
+            e.target.classList.replace('hover:text-slate-700', 'bg-white');
+            e.target.classList.add('shadow-sm');
+            
+            const qtyBtn = document.getElementById('btn-toggle-qty');
+            qtyBtn.classList.replace('bg-white', 'hover:text-slate-700');
+            qtyBtn.classList.replace('text-blue-700', 'text-slate-500');
+            qtyBtn.classList.remove('shadow-sm');
+            
+            renderAll();
+        });
+
+        document.getElementById('btn-toggle-qty').addEventListener('click', (e) => {
+            viewMetric = 'Quantity';
+            e.target.classList.replace('text-slate-500', 'text-blue-700');
+            e.target.classList.replace('hover:text-slate-700', 'bg-white');
+            e.target.classList.add('shadow-sm');
+            
+            const valBtn = document.getElementById('btn-toggle-value');
+            valBtn.classList.replace('bg-white', 'hover:text-slate-700');
+            valBtn.classList.replace('text-blue-700', 'text-slate-500');
+            valBtn.classList.remove('shadow-sm');
+            
+            renderAll();
+        });
+
+        document.getElementById('btn-sync').addEventListener('click', fetchRealTimeData);
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchRealTimeData();
+            // Polling interval 5 mins
+            setInterval(fetchRealTimeData, 300000); 
+        });
+
+    </script>
+</body>
+</html>
